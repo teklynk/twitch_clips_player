@@ -195,9 +195,46 @@ $(document).ready(async function () {
         $('head').append('<link rel="stylesheet" type="text/css" href="assets/css/theme' + themeOption + '.css">');
     }
 
+    // Validate Twitch auth token
+    async function validateAccessToken(accessToken) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+        try {
+            const response = await fetch('https://id.twitch.tv/oauth2/validate', {
+                headers: {
+                    Authorization: 'OAuth ' + accessToken
+                },
+                signal: controller.signal
+            });
+
+            if (response.status === 401) {
+                return false;
+            }
+
+            if (!response.ok) {
+                throw new Error(`Twitch token validation failed with status ${response.status}`);
+            }
+
+            return true;
+        } catch (error) {
+            console.warn('Unable to validate Twitch access token. Attempting chat connection anyway.', error);
+            return null;
+        } finally {
+            clearTimeout(timeoutId);
+        }
+    }
+
     // If Auth token is set, then connect to chat using oauth, else connect anonymously.
-    if (mainAccount > '' && ref > '' && clientId > '' && chatConnect === 'true') {
-        // Connect to twitch - needs auth token
+    if (ref > '') {
+        let accessToken;
+        try {
+            accessToken = atob(ref);
+        } catch (error) {
+            console.error('Unable to decode Twitch access token:', error);
+            $("<div class='msg-error'>Twitch Access Token is invalid. Please reconnect your Twitch account.</div>").prependTo('body');
+        }
+
         client = new tmi.Client({
             options: {
                 debug: true,
@@ -209,18 +246,25 @@ $(document).ready(async function () {
             },
             identity: {
                 username: mainAccount,
-                password: 'oauth:' + atob(ref)
+                password: 'oauth:' + (accessToken || '')
             },
             channels: [mainAccount]
         });
 
-        client.connect().catch((err) => {
-            console.error(err);
-            $("<div class='msg-error'>Login authentication failed. Twitch Access Token may have expired. Please generate a new one.</div>").prependTo('body');
-        });
+        if (accessToken) {
+            validateAccessToken(accessToken).then((isValid) => {
+                if (isValid === false) {
+                    $("<div class='msg-error'>Twitch Access Token is invalid or expired. Please reconnect your Twitch account.</div>").prependTo('body');
+                    return;
+                }
 
-    } else if (mainAccount > '' && clientId == '' && chatConnect === 'true') {
-        // Connect to twitch anonymously - does not need auth token
+                client.connect().catch((err) => {
+                    console.error(err);
+                    $("<div class='msg-error'>Login authentication failed. Twitch Access Token may have expired. Please generate a new one.</div>").prependTo('body');
+                });
+            });
+        }
+    } else {
         client = new tmi.Client({
             options: {
                 debug: true,
@@ -236,13 +280,10 @@ $(document).ready(async function () {
         client.connect().catch((err) => {
             console.error(err);
         });
-
-    } else {
-        chatConnect === 'false';
     }
 
     client.on("maxreconnect", () => {
-        $("<div class='msg-error'>Login authentication failed. Failed to connect to Twitch Chat. Please refresh to try again. Twitch Access Token may have expired.</div>").prependTo('body');
+        $("<div class='msg-error'>Failed to connect to Twitch Chat. Please refresh to try again. Twitch Access Token may have also expired.</div>").prependTo('body');
     });
 
     // Twitch API get user info
