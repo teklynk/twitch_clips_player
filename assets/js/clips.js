@@ -188,6 +188,18 @@ $(document).ready(async function () {
         dateRange = "&start_date=" + startDate + "T00:00:00Z&end_date=" + todayDate + "T00:00:00Z";
     }
 
+    // If url parameter showFollowing is set to true, then a Twitch access token is required. If not set, then exit the code.
+    if (showFollowing == "true" && !ref) {
+        $("<div class='msg-error'>Twitch access token is required if show following is checked!</div>").prependTo('body');
+        return;
+    }
+
+    // If showFollowing is set to false and channel is not set, then exit the code.
+    if (showFollowing == "false" && channel == "") {
+        $("<div class='msg-error'>Channels are not set</div>").prependTo('body');
+        return;
+    }
+
     let client = '';
 
     // Load theme css file if theme is set
@@ -226,7 +238,7 @@ $(document).ready(async function () {
     }
 
     // If Auth token is set, then connect to chat using oauth, else connect anonymously.
-    if (ref > '') {
+    if (mainAccount > '' && ref > '' && clientId > '' && chatConnect === 'true') {
         let accessToken;
         try {
             accessToken = atob(ref);
@@ -264,7 +276,8 @@ $(document).ready(async function () {
                 });
             });
         }
-    } else {
+    } else if (mainAccount > '' && clientId == '' && chatConnect === 'true') {
+        // Connect to twitch anonymously - does not need auth token
         client = new tmi.Client({
             options: {
                 debug: true,
@@ -280,6 +293,8 @@ $(document).ready(async function () {
         client.connect().catch((err) => {
             console.error(err);
         });
+    } else {
+        chatConnect === 'false';
     }
 
     client.on("maxreconnect", () => {

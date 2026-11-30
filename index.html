@@ -247,7 +247,7 @@
         <div class="form-group range-slider mt-4">
             <label for="limit">Max Number of clips to pull (Max is 500)</label>
             <input type="range" max="500" min="10" step="10" class="form-control range-slider-range shadow" id="limit"
-                value="10" style="height: 0;">
+                value="100" style="height: 0;">
             <small class="text-muted range-slider-value"></small>
             <small class="text-muted range-slider-value">Clips</small>
         </div>
@@ -787,10 +787,12 @@ Clipped by {creator_name} {created_at}"></textarea>
                 detailsText = "{title}\nWhile streaming {game}\nClipped by {creator_name} {created_at}";
             }
 
-            if (showFollowing === false) {
+            if (showFollowing === false || !ref) {
                 exclude = '';
                 clientId = '';
+                ref = '';
             }
+
             function validateForm() {
                 const mainChannelInput = document.getElementById('mainChannel');
                 const channelInput = document.getElementById('channel');
